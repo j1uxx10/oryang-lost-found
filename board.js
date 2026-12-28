@@ -14,6 +14,11 @@
   const more = document.querySelector('#load-more');
   const report = document.querySelector('#report');
   const detail = document.querySelector('#detail');
+  const detailStatus = document.querySelector('#detail-status');
+  const detailError = document.querySelector('#detail-error');
+  const detailActions = document.querySelector('#detail-actions');
+  const completeButton = document.querySelector('#complete-report');
+  const deleteButton = document.querySelector('#delete-report');
   const form = document.querySelector('#report-form');
   const photoInput = document.querySelector('#photo');
   const preview = document.querySelector('#preview');
@@ -22,6 +27,9 @@
   const formError = document.querySelector('#form-error');
   const notice = document.querySelector('#notice');
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' });
+  const expiryFormat = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  });
   const photoUrls = new Map();
   let connection;
   let nextPage = 0;
@@ -30,6 +38,9 @@
   let previewUrl;
   let noticeTimer;
   let detailPath;
+  let detailItem;
+  let actionPending = false;
+  let expiryTimer;
 
   async function photoUrl(path) {
     const boardConnection = connection;
@@ -68,11 +79,13 @@
       const image = card.querySelector('img');
       const date = card.querySelector('time');
       card.dataset.id = item.id;
+      if (item.expires_at) card.dataset.expiresAt = item.expires_at;
       card.style.setProperty('--delay', Math.min(index, 5) * 30 + 'ms');
       image.dataset.path = item.photo_path;
       card.querySelector('.card-name').textContent = item.item_name;
       card.querySelector('[data-found]').textContent = item.found_place;
       card.querySelector('[data-stored]').textContent = item.stored_place;
+      card.querySelector('.completion-badge').hidden = !item.expires_at;
       date.dateTime = item.created_at;
       date.textContent = dateFormat.format(new Date(item.created_at));
       card.addEventListener('click', () => showDetails(item));
@@ -80,6 +93,19 @@
       loadImages.observe(image);
     });
     grid.append(cards);
+    scheduleExpiryRefresh();
+  }
+
+  function scheduleExpiryRefresh() {
+    clearTimeout(expiryTimer);
+    const deadlines = Array.from(grid.querySelectorAll('[data-expires-at]'), (card) => Date.parse(card.dataset.expiresAt));
+    if (!connection || deadlines.length === 0) return;
+    const delay = Math.min(...deadlines) - Date.now();
+    // Supabase decides which rows have expired. Refresh when an open page reaches its next deadline.
+    expiryTimer = setTimeout(() => {
+      if (detailItem?.expires_at && Date.parse(detailItem.expires_at) <= Date.now()) detail.close();
+      startSearch();
+    }, Math.max(1000, delay + 1000));
   }
 
   async function loadPage(version = listingVersion) {
@@ -93,7 +119,7 @@
 
     try {
       let query = boardConnection.client.from('oryang_found_reports')
-        .select('id,item_name,found_place,stored_place,description,photo_path,created_at', { count: 'exact' })
+        .select('id,reporter_id,item_name,found_place,stored_place,description,photo_path,created_at,expires_at', { count: 'exact' })
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .range(offset, offset + pageSize - 1);
@@ -125,6 +151,7 @@
 
   function startSearch(delay = 0) {
     clearTimeout(searchTimer);
+    clearTimeout(expiryTimer);
     const version = ++listingVersion;
     nextPage = 0;
     loadImages.disconnect();
@@ -137,6 +164,8 @@
   }
 
   function showDetails(item) {
+    detailItem = item;
+    detailError.hidden = true;
     document.querySelector('#detail-title').textContent = item.item_name;
     document.querySelector('#detail-found').textContent = item.found_place;
     document.querySelector('#detail-stored').textContent = item.stored_place;
@@ -148,6 +177,7 @@
     detailPhoto.alt = item.item_name + ' 사진';
     detailPhoto.hidden = true;
     detailPath = item.photo_path;
+    renderDetailActions();
     detail.showModal();
     photoUrl(item.photo_path).then((url) => {
       if (detail.open && detailPath === item.photo_path && url) {
@@ -156,6 +186,75 @@
       }
     }).catch(() => {});
   }
+
+  function renderDetailActions() {
+    const owner = detailItem?.reporter_id === connection?.userId && Boolean(connection);
+    const expiry = detailItem?.expires_at;
+    detailActions.hidden = !owner;
+    completeButton.hidden = Boolean(expiry);
+    completeButton.disabled = actionPending;
+    deleteButton.disabled = actionPending;
+    detailStatus.hidden = !expiry;
+    detailStatus.textContent = expiry ? '찾기 완료 · ' + expiryFormat.format(new Date(expiry)) + ' 자동 삭제 예정' : '';
+  }
+
+  completeButton.addEventListener('click', async () => {
+    const active = connection;
+    const item = detailItem;
+    if (actionPending || !active || item?.reporter_id !== active.userId || item.expires_at) return;
+    if (!window.confirm('찾기 완료로 표시할까요? 이 글은 24시간 뒤 자동으로 삭제돼요.')) return;
+    actionPending = true;
+    detailError.hidden = true;
+    renderDetailActions();
+    try {
+      const { data, error } = await active.client.rpc('oryang_complete_report', { report_id: item.id });
+      if (error || !data) throw new Error('완료 상태를 저장하지 못했어요. 목록을 다시 열고 시도해 주세요.');
+      if (connection !== active) return;
+      item.expires_at = data;
+      startSearch();
+      showNotice('찾기 완료로 표시했어요.');
+    } catch (error) {
+      if (connection === active && detailItem === item) {
+        detailError.textContent = error.message;
+        detailError.hidden = false;
+      }
+    } finally {
+      actionPending = false;
+      renderDetailActions();
+    }
+  });
+
+  deleteButton.addEventListener('click', async () => {
+    const active = connection;
+    const item = detailItem;
+    if (actionPending || !active || item?.reporter_id !== active.userId) return;
+    if (!window.confirm('이 제보를 삭제할까요? 삭제한 글은 복구할 수 없어요.')) return;
+    actionPending = true;
+    detailError.hidden = true;
+    renderDetailActions();
+    try {
+      const { data, error } = await active.client.from('oryang_found_reports').delete().eq('id', item.id).select('id');
+      if (error) throw new Error('글을 삭제하지 못했어요. 다시 시도해 주세요.');
+      if (connection !== active) return;
+      if (detailItem === item && detail.open) detail.close();
+      startSearch();
+      showNotice(data?.length ? '제보를 삭제했어요.' : '이미 목록에서 내려간 제보예요.');
+      if (data?.length) {
+        try { await active.client.storage.from(bucket).remove([item.photo_path]); } catch {}
+        const cached = photoUrls.get(item.photo_path);
+        photoUrls.delete(item.photo_path);
+        cached?.then((url) => { if (url) URL.revokeObjectURL(url); }).catch(() => {});
+      }
+    } catch (error) {
+      if (connection === active && detailItem === item) {
+        detailError.textContent = error.message;
+        detailError.hidden = false;
+      }
+    } finally {
+      actionPending = false;
+      renderDetailActions();
+    }
+  });
 
   function clearPreview() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -219,6 +318,10 @@
   document.querySelector('#open-report').addEventListener('click', () => report.showModal());
   document.querySelectorAll('[data-close]').forEach((button) => {
     button.addEventListener('click', () => button.closest('dialog').close());
+  });
+  detail.addEventListener('close', () => {
+    detailItem = undefined;
+    detailPath = undefined;
   });
   report.addEventListener('cancel', (event) => {
     if (submitButton.disabled) event.preventDefault();

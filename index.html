@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>오량 분실물센터</title>
   <script src="auth-config.js" defer></script>
-  <script src="board.js" defer></script>
+  <script src="board.js?v=2" defer></script>
   <script src="auth.js" defer></script>
   <style>
     :root {
@@ -72,6 +72,8 @@
     .button:disabled { opacity: .65; cursor: wait; }
     .button.secondary { background: white; color: var(--green); border-color: #ccdcd0; }
     .button.secondary:hover { background: var(--mint); }
+    .button.danger { background: #fff; color: #9c2c2c; border-color: #e9cccc; }
+    .button.danger:hover { background: #fff2f2; }
     .plus { font-size: 22px; font-weight: 400; line-height: .8; margin-top: -2px; }
     .search-icon {
       position: relative; display: inline-block; flex: 0 0 auto;
@@ -152,6 +154,8 @@
     .card:hover img { scale: 1.04; }
     .card-body { width: 100%; display: block; padding: 17px 17px 15px; }
     .card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
+    .completion-badge { width: fit-content; padding: 2px 7px; border-radius: 6px; background: var(--mint); color: var(--green); font-size: 12px; font-weight: 700; }
+    .card .completion-badge { display: inline-block; margin-bottom: 10px; }
     .card-name { min-width: 0; font-size: 17px; line-height: 1.35; font-weight: 800; letter-spacing: -.06em; overflow-wrap: anywhere; }
     .card-date { flex: 0 0 auto; font-size: 12px; color: var(--muted); }
     .place { display: grid; grid-template-columns: 66px minmax(0, 1fr); align-items: baseline; gap: 6px; line-height: 1.5; font-size: 13px; }
@@ -206,6 +210,8 @@
     .detail-content .place { font-size: 15px; }
     .detail-content .place + .place { margin-top: 0; }
     .detail-description { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; line-height: 1.6; font-size: 14px; }
+    .detail-status { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: var(--green); }
+    .detail-actions { gap: 8px; flex-wrap: wrap; }
     .notice {
       position: fixed; z-index: 2; left: 50%; bottom: 20px; translate: -50% 0;
       width: max-content; max-width: calc(100vw - 28px); padding: 11px 18px; border-radius: 10px;
@@ -370,6 +376,12 @@
       <div class="place current"><span class="place-label">보관 장소</span><span class="place-value" id="detail-stored"></span></div>
       <p class="detail-description" id="detail-description"></p>
     </div>
+    <p class="detail-status" id="detail-status" role="status" hidden></p>
+    <p class="form-error" id="detail-error" role="alert" hidden></p>
+    <div class="dialog-footer detail-actions" id="detail-actions" hidden>
+      <button class="button" id="complete-report" type="button">찾기 완료</button>
+      <button class="button danger" id="delete-report" type="button">글 삭제</button>
+    </div>
   </dialog>
 
   <p class="notice" id="notice" role="status" hidden></p>
@@ -379,6 +391,7 @@
       <span class="card-photo"><img alt="" loading="lazy" width="640" height="420"></span>
       <span class="card-body">
         <span class="card-top"><span class="card-name"></span><time class="card-date"></time></span>
+        <span class="completion-badge" hidden>찾기 완료</span>
         <span class="place"><span class="place-label">발견 장소</span><span class="place-value" data-found></span></span>
         <span class="place current"><span class="place-label">보관 장소</span><span class="place-value" data-stored></span></span>
       </span>
