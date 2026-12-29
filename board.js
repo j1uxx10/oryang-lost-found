@@ -261,7 +261,7 @@
     previewUrl = undefined;
     preview.removeAttribute('src');
     preview.hidden = true;
-    photoLabel.textContent = '사진 찍기 또는 선택';
+    photoLabel.textContent = '사진 선택';
   }
 
   async function preparePhoto(file) {
@@ -326,21 +326,41 @@
   report.addEventListener('cancel', (event) => {
     if (submitButton.disabled) event.preventDefault();
   });
-  photoInput.addEventListener('change', () => {
+  const camera = document.querySelector('#camera');
+  document.querySelector('#gallery').addEventListener('click', () => photoInput.click());
+  document.querySelector('#take-photo').addEventListener('click', () => camera.click());
+  report.addEventListener('close', () => {
+    form.reset();
     clearPreview();
     formError.hidden = true;
-    const file = photoInput.files[0];
+    formError.textContent = '';
+  });
+  function selectPhoto(event) {
+    const input = event.target;
+    if (!input.files.length) return;
+    (input === camera ? photoInput : camera).value = '';
+    clearPreview();
+    formError.hidden = true;
+    const file = input.files[0];
     if (!file) return;
     previewUrl = URL.createObjectURL(file);
     preview.src = previewUrl;
     preview.hidden = false;
     photoLabel.textContent = '사진 바꾸기';
-  });
+  }
+  photoInput.addEventListener('change', selectPhoto);
+  camera.addEventListener('change', selectPhoto);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const boardConnection = connection;
     if (!boardConnection || submitButton.disabled) return;
+    const selectedPhoto = photoInput.files[0] || camera.files[0];
+    if (!selectedPhoto) {
+      formError.textContent = '사진을 선택하거나 촬영해 주세요.';
+      formError.hidden = false;
+      return;
+    }
     const fields = new FormData(form);
     const id = crypto.randomUUID();
     const record = {
@@ -366,7 +386,7 @@
     let attemptedUpload = false;
     let published = false;
     try {
-      const photo = await preparePhoto(fields.get('photo'));
+      const photo = await preparePhoto(selectedPhoto);
       if (connection !== boardConnection) return;
       attemptedUpload = true;
       const { error: uploadError } = await photos.upload(record.photo_path, photo, { contentType: 'image/jpeg' });
@@ -378,8 +398,6 @@
       }
       published = true;
       if (connection !== boardConnection) return;
-      form.reset();
-      clearPreview();
       report.close();
       keyword.value = '';
       startSearch();

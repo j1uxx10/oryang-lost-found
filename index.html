@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>오량 분실물센터</title>
   <script src="auth-config.js" defer></script>
-  <script src="board.js?v=2" defer></script>
+  <script src="board.js?v=3" defer></script>
   <script src="auth.js" defer></script>
   <style>
     :root {
@@ -188,6 +188,8 @@
       position: relative; overflow: hidden; border: 1px dashed #a9c5af; border-radius: 12px;
       background: #f3f8f3; padding: 14px; color: var(--green); text-align: center; cursor: pointer;
     }
+    .photo-actions { display: flex; gap: 10px; margin-top: 10px; }
+    .photo-actions button { flex: 1; padding-inline: 6px; font-size: 14px; }
     .upload:focus-within { outline: 3px solid #468562; outline-offset: 3px; }
     .upload strong { font-size: 14px; }
     .upload small { color: var(--muted); }
@@ -341,22 +343,27 @@
       <h2 id="report-title">습득물 제보하기</h2>
       <button class="close-button" type="button" data-close aria-label="제보 창 닫기">×</button>
     </div>
-    <form id="report-form">
+    <form id="report-form" autocomplete="off">
       <label class="upload">
         <img id="preview" alt="선택한 습득물 사진" hidden>
-        <strong id="photo-label">사진 찍기 또는 선택</strong>
+        <strong id="photo-label">사진 선택</strong>
         <small>습득물 사진 1장</small>
-        <input id="photo" name="photo" type="file" accept="image/*" aria-labelledby="photo-label" required>
+        <input id="photo" name="photo" type="file" accept="image/*" aria-labelledby="photo-label">
       </label>
+      <div class="photo-actions">
+        <button type="button" class="button secondary" id="gallery">갤러리에서 선택</button>
+        <button type="button" class="button secondary" id="take-photo">사진 촬영</button>
+        <input hidden id="camera" type="file" accept="image/*" capture="environment" aria-label="사진 촬영">
+      </div>
       <div class="fields">
-        <label class="field">물건 이름<input name="itemName" maxlength="45" placeholder="예: 검은색 물통" required></label>
+        <label class="field">물건 이름<input name="itemName" autocomplete="off" maxlength="45" placeholder="예: 검은색 물통" required></label>
         <div class="two-fields">
-          <label class="field">발견한 곳<input name="found" maxlength="60" placeholder="예: 프로젝트 1실" required></label>
-          <label class="field">지금 보관 중인 곳<input name="stored" maxlength="60" placeholder="예: 1학년 3반" required></label>
+          <label class="field">발견한 곳<input name="found" autocomplete="off" maxlength="60" placeholder="예: 프로젝트 1실" required></label>
+          <label class="field">지금 보관 중인 곳<input name="stored" autocomplete="off" maxlength="60" placeholder="예: 1학년 3반" required></label>
         </div>
         <label class="field">
           <span>설명 <span class="optional">(선택)</span></span>
-          <textarea name="details" maxlength="220" placeholder="색상이나 특징을 적어 주세요."></textarea>
+          <textarea name="details" autocomplete="off" maxlength="220" placeholder="색상이나 특징을 적어 주세요."></textarea>
         </label>
       </div>
       <p class="form-error" id="form-error" role="alert" hidden></p>
