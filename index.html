@@ -35,8 +35,7 @@
     .header { background: #fff; border-bottom: 1px solid var(--line); }
     .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; }
     .brand { display: inline-flex; align-items: center; gap: 11px; font-size: clamp(17px, 4.5vw, 23px); font-weight: 800; letter-spacing: -.09em; white-space: nowrap; }
-    .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 11px; color: white; background: var(--green); }
-    .brand-mark .search-icon { transform: scale(.78) translate(-1px, -1px); }
+    .brand-mark { width: 42px; height: 42px; flex: none; }
     .header-actions { display: flex; align-items: center; gap: 8px; }
     .sign-out.button { padding-inline: 11px; min-height: 40px; font-size: 12px; }
 
@@ -267,7 +266,7 @@
   <header class="header">
     <div class="wrap header-inner">
       <a class="brand" href="./index.html" aria-label="오량 분실물센터 홈">
-        <span class="brand-mark" aria-hidden="true"><span class="search-icon"></span></span>
+        <img class="brand-mark" src="school-logo.png" width="42" height="42" alt="대전대신고등학교">
         <span>오량 분실물센터</span>
       </a>
       <div class="header-actions" id="member-actions" hidden>
